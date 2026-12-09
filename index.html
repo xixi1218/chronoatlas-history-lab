@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>史纬 · ChronoAtlas — 高考历史时空分布与多维任意对比工作台（NotebookLM 联动版）</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="nav-rail" aria-label="主导航">
+      <div class="brand-block">
+        <div class="brand-seal">史纬</div>
+        <div>
+          <div class="brand-name">ChronoAtlas</div>
+          <div class="brand-sub">高考历史时空轴 × 任意对比 × NotebookLM</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" id="nav-menu">
+        <button class="nav-item active" data-view="axis">
+          <span class="nav-ico">🧭</span>
+          <span class="nav-text"><strong>交互对比时间轴</strong><small>分轨对比 · 隐藏知识点 · 记笔记</small></span>
+        </button>
+        <button class="nav-item" data-view="timeline">
+          <span class="nav-ico">📜</span>
+          <span class="nav-text"><strong>全景时空总轴</strong><small>核心 + 选必 + 冷门黑马总表</small></span>
+        </button>
+        <button class="nav-item" data-view="compare">
+          <span class="nav-ico">⚖️</span>
+          <span class="nav-text"><strong>任意组合对比台</strong><small>中外共时 / 外外跨区 / 纵比</small></span>
+        </button>
+        <button class="nav-item" data-view="map">
+          <span class="nav-ico">🗺️</span>
+          <span class="nav-text"><strong>时空地理分布图</strong><small>滑块演化 + 文明交流弧线</small></span>
+        </button>
+        <button class="nav-item" data-view="quiz">
+          <span class="nav-ico">📝</span>
+          <span class="nav-text"><strong>真题套卷与自测</strong><small>套卷错题本 · 题下问 AI 沉淀</small></span>
+        </button>
+        <button class="nav-item" data-view="errorbook">
+          <span class="nav-ico">📓</span>
+          <span class="nav-text"><strong>多维大错题笔记本</strong><small>7维标签叠加 · 专题复习</small></span>
+        </button>
+        <button class="nav-item" data-view="reviewhub">
+          <span class="nav-ico">🧠</span>
+          <span class="nav-text"><strong>智能复刷与 AI 生态<span id="nav-due-pill"></span></strong><small>遗忘曲线 · 斩题 · AI 靶向出题</small></span>
+        </button>
+        <button class="nav-item nav-item-nlm" data-view="nlm">
+          <span class="nav-ico">🤖</span>
+          <span class="nav-text"><strong>AI 工坊 (Grok &amp; NLM)</strong><small>Grok 实时共振分析 + 知识源同步</small></span>
+        </button>
+      </nav>
+
+      <div class="rail-stats" id="rail-stats"></div>
+
+      <div class="rail-footer">
+        <button class="rail-btn" id="btn-add-event">➕ 新增/导入自定义时间点</button>
+        <div class="rail-row">
+          <button class="rail-btn-sm" id="btn-export-md" title="把全部数据导出为 NotebookLM 知识源 Markdown">📥 导出NLM源</button>
+          <button class="rail-btn-sm" id="btn-theme" title="切换日间典籍/暗夜档案主题">🌙 暗夜</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Stage -->
+    <main class="main-stage">
+      <header class="topbar">
+        <div class="topbar-title-group">
+          <h1 id="topbar-title">全景时空总轴</h1>
+          <span class="topbar-badge" id="topbar-badge">加载中…</span>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-hide-kp" id="btn-global-hide-kp" title="一键隐藏或展开所有时间节点的知识点（快捷键 H），适合默写抽背">🙈 一键隐藏知识点</button>
+          <div class="global-search-wrap">
+            <input id="global-search" type="search" placeholder="搜索事件、年份、条约（如 1689、黑死病）…" />
+          </div>
+          <button class="btn btn-nlm-quick" id="btn-open-nlm-view">🔗 去 NotebookLM 生成网页</button>
+        </div>
+      </header>
+
+      <section id="view-container" class="view-container"></section>
+    </main>
+  </div>
+
+  <!-- Slide-over Event Detail Drawer -->
+  <div id="detail-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="detail-drawer" class="detail-drawer hidden" aria-label="考点详情与同期共振">
+    <div class="drawer-head">
+      <div id="drawer-badges" class="drawer-badges"></div>
+      <button class="btn-icon" id="drawer-close" title="关闭">✕</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- Custom Event / NotebookLM JSON Import Modal -->
+  <div id="import-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>➕ 新增时间点 / 从 NotebookLM 批量导入</h3>
+        <button class="btn-icon" id="import-modal-close">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="mtab active" data-mtab="single">单条手工录入</button>
+        <button class="mtab" data-mtab="json">批量粘贴 NotebookLM JSON</button>
+      </div>
+      <div id="mtab-single" class="mtab-pane">
+        <div class="form-grid">
+          <label>起始年份（公元前填负数，如 -221）<input id="ce-year" type="number" placeholder="例如 1861 或 -594" /></label>
+          <label>展示时间标签<input id="ce-datelabel" type="text" placeholder="例如 1861年 / 19世纪60年代" /></label>
+          <label class="full">事件标题<input id="ce-title" type="text" placeholder="例如 俄国亚历山大二世改革" /></label>
+          <label>所属空间区域<select id="ce-region"></select></label>
+          <label>考点频度分级
+            <select id="ce-tier">
+              <option value="core">🔴 高考必考核心</option>
+              <option value="important">🟡 常见延伸/选必</option>
+              <option value="darkhorse">🟣 冷门/潜在黑马</option>
+            </select>
+          </label>
+          <label>维度（可多选，逗号分隔：politics,economy,culture,diplomacy）<input id="ce-dims" value="politics,economy" /></label>
+          <label>教材出处<input id="ce-book" placeholder="如 选必1·第6课 / 模考真题补充" /></label>
+          <label class="full">史实摘要<textarea id="ce-summary" rows="2"></textarea></label>
+          <label class="full">高考命题切入点 / 对比提示<textarea id="ce-focus" rows="2"></textarea></label>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="ce-save-single">保存并加入时空轴</button>
+        </div>
+      </div>
+      <div id="mtab-json" class="mtab-pane hidden">
+        <p class="hint">在 NotebookLM 问出新考点 JSON 后直接粘贴进来，即可永久扩充本地数据库并参与任意对比：</p>
+        <textarea id="ce-json-box" rows="8" placeholder='[{"year": 1625, "dateLabel": "1625年", "title": "格劳秀斯出版《战争与和平法》", "region": "west_europe", "tier": "darkhorse", "dimensions": ["diplomacy"], "textbook": "选必1·第12课", "summary": "奠定近代国际法理论基础", "gaokaoFocus": "与1648威斯特伐利亚和约联动记忆"}]'></textarea>
+        <div class="modal-actions">
+          <button class="btn" id="ce-copy-schema-prompt">📋 复制让 NotebookLM 输出此 JSON 的提示词</button>
+          <button class="btn btn-primary" id="ce-save-json">解析并批量导入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Modular Data & Engine (Zero External Dependencies!) -->
+  <script src="./js/data/meta-presets.js"></script>
+  <script src="./js/data/events-china.js"></script>
+  <script src="./js/data/events-world.js"></script>
+  <script src="./js/data/events-elective-darkhorse.js"></script>
+  <script src="./js/data/exam-bank.js"></script>
+  <script src="./js/data/db.js"></script>
+
+  <!-- Views -->
+  <script src="./js/views/axis-view.js"></script>
+  <script src="./js/views/timeline-view.js"></script>
+  <script src="./js/views/compare-view.js"></script>
+  <script src="./js/views/map-view.js"></script>
+  <script src="./js/views/quiz-view.js"></script>
+  <script src="./js/views/error-notebook-view.js"></script>
+  <script src="./js/views/review-hub-view.js"></script>
+  <script src="./js/views/nlm-hub-view.js"></script>
+
+  <!-- App Controller -->
+  <script src="./js/app.js"></script>
+</body>
+</html>
